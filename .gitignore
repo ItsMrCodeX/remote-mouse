@@ -1,0 +1,48 @@
+# .NET / MAUI
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+*.trx
+*.coverage
+*.coveragexml
+*.nupkg
+*.snupkg
+*.dll
+*.exe
+*.pdb
+*.apk
+*.aab
+*.ipa
+*.appx
+*.appxbundle
+*.msix
+*.msixbundle
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.snk
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.swp
+*~
+
+# Sistemas
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Locales y secretos
+.env
+.env.*
+*.local.json
+secrets/
