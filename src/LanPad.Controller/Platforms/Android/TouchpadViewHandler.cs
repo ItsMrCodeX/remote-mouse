@@ -25,6 +25,7 @@ public sealed class TouchpadNativeView : global::Android.Views.View
     private readonly TouchpadGestureEngine _engine;
     private readonly float _density;
     private readonly Vibrator? _vibrator;
+    private readonly List<TouchpadPoint> _pointsBuffer = new(10);
     private Action? _pendingHold;
 
     public TouchpadNativeView(Context context, TouchpadView view) : base(context)
@@ -71,14 +72,13 @@ public sealed class TouchpadNativeView : global::Android.Views.View
             }
             case MotionEventActions.Move:
             {
-                var points = new List<TouchpadPoint>(e.PointerCount);
+                _pointsBuffer.Clear();
                 for (var i = 0; i < e.PointerCount; i++)
                 {
-                    var point = PointAt(e, i);
-                        points.Add(point);
+                    _pointsBuffer.Add(PointAt(e, i));
                 }
 
-                _engine.PointerMoved(points, time);
+                _engine.PointerMoved(_pointsBuffer, time);
                 break;
             }
             case MotionEventActions.PointerUp:

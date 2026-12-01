@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LanPad.Protocol.Server;
 
 namespace LanPad.Receiver.Services;
@@ -72,7 +73,13 @@ public sealed class WindowsInputSink : IInputSink
 
             _residualX -= moveX;
             _residualY -= moveY;
+            var started = Stopwatch.GetTimestamp();
             NativeInput.Send(NativeInput.Mouse(NativeInput.MouseMove, moveX, moveY));
+            var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            if (elapsed > 3)
+            {
+                ReceiverHost.Trace($"input move {elapsed:0.0} ms ({moveX},{moveY})");
+            }
         }
     }
 

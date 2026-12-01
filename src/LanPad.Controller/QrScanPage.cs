@@ -108,7 +108,7 @@ public sealed class QrScanPage : ContentPage
         };
     }
 
-    private async void OnDetected(object? sender, BarcodeDetectionEventArgs e)
+    private void OnDetected(object? sender, BarcodeDetectionEventArgs e)
     {
         if (_handled)
         {
@@ -123,14 +123,24 @@ public sealed class QrScanPage : ContentPage
 
         if (!TryParse(value, out var payload) || payload is null)
         {
-            _status.Text = "Ese QR no es de LanPad.";
+            MainThread.BeginInvokeOnMainThread(() => _status.Text = "Ese QR no es de LanPad.");
             return;
         }
 
         _handled = true;
-        _camera.IsDetecting = false;
-        await Navigation.PopAsync();
-        await _onCode(payload);
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                _camera.IsDetecting = false;
+                await Navigation.PopAsync();
+                await _onCode(payload);
+            }
+            catch (Exception ex)
+            {
+                _status.Text = $"No se pudo abrir la conexión: {ex.Message}";
+            }
+        });
     }
 
     private static bool TryParse(string value, out QrPairPayload? payload)

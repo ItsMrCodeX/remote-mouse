@@ -19,6 +19,7 @@ public static class MauiProgram
             .ConfigureMauiHandlers(handlers =>
             {
                 handlers.AddHandler<TouchpadView, TouchpadViewHandler>();
+                handlers.AddHandler<ScrollRailView, ScrollRailViewHandler>();
                 Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("LanPadField", (handler, _) =>
                     handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(FieldTint()));
                 Microsoft.Maui.Handlers.EditorHandler.Mapper.AppendToMapping("LanPadField", (handler, _) =>

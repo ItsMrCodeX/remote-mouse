@@ -29,17 +29,21 @@ public static class FrameCodec
             throw new FrameTooLargeException((uint)payload.Length);
         }
 
-        var header = new byte[HeaderLength];
-        BinaryPrimitives.WriteUInt32BigEndian(header, (uint)payload.Length);
-        header[4] = (byte)type;
-
-        await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
-        if (!payload.IsEmpty)
+        var total = HeaderLength + payload.Length;
+        var buffer = ArrayPool<byte>.Shared.Rent(total);
+        try
         {
-            await stream.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+            var span = buffer.AsSpan(0, total);
+            BinaryPrimitives.WriteUInt32BigEndian(span, (uint)payload.Length);
+            span[4] = (byte)type;
+            payload.Span.CopyTo(span[HeaderLength..]);
+            await stream.WriteAsync(buffer.AsMemory(0, total), cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
-
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>
@@ -52,13 +56,16 @@ public static class FrameCodec
     {
         var header = new byte[HeaderLength];
 
-        var first = await stream.ReadAsync(header.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
+        var first = await stream.ReadAsync(header.AsMemory(0, HeaderLength), cancellationToken).ConfigureAwait(false);
         if (first == 0)
         {
             return null;
         }
 
-        await stream.ReadExactlyAsync(header.AsMemory(1), cancellationToken).ConfigureAwait(false);
+        if (first < HeaderLength)
+        {
+            await stream.ReadExactlyAsync(header.AsMemory(first), cancellationToken).ConfigureAwait(false);
+        }
 
         var length = BinaryPrimitives.ReadUInt32BigEndian(header);
         if (length > MaxPayloadLength)

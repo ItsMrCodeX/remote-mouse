@@ -50,6 +50,7 @@ public sealed class InfoPage : ContentPage
                     Ui.Card(
                         Ui.Section("Teclado y control"),
                         Ui.Text("El touchpad mueve el cursor. El botón Toque mueve el cursor al punto que toques.", 13),
+                        Ui.Text("La barra lateral derecha desplaza la PC. Desliza hacia arriba o hacia abajo sin usar dos dedos.", 13),
                         Ui.Text("El teclado envía el texto mientras escribes. Las teclas especiales llegan como pulsaciones reales y Ctrl, Alt, Win y Shift quedan armados para la siguiente tecla.", 13),
                         Ui.Text("Dentro del campo de texto, evita mover el cursor desde el celular: la PC recibe esos cambios como texto.", 13, muted: true)),
                     Ui.Card(

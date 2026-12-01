@@ -550,6 +550,7 @@ internal sealed class ClientSession : IDisposable
             }
 
             _lastReceiveTicks = Stopwatch.GetTimestamp();
+            var dispatchStarted = Stopwatch.GetTimestamp();
             try
             {
                 await DispatchAsync(message, cancellationToken).ConfigureAwait(false);
@@ -562,6 +563,14 @@ internal sealed class ClientSession : IDisposable
             {
                 _server.SetLastError($"No se pudo ejecutar la acción: {ex.Message}");
                 await TrySendErrorAsync("action_failed", ex.Message, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                var dispatchMs = Stopwatch.GetElapsedTime(dispatchStarted).TotalMilliseconds;
+                if (dispatchMs > 5)
+                {
+                    ProtocolTrace.Write($"dispatch {message.GetType().Name} {dispatchMs:0.0} ms");
+                }
             }
         }
 
@@ -744,10 +753,10 @@ internal sealed class ClientSession : IDisposable
             throw new SecureChannelException("La sesión todavía no está cifrada.");
         }
 
-        var sealedFrame = _codec.SealMessage(message);
         await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var sealedFrame = _codec.SealMessage(message);
             await FrameCodec.WriteAsync(_stream, sealedFrame.Frame.Type, sealedFrame.Frame.Payload, cancellationToken)
                 .ConfigureAwait(false);
         }

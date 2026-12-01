@@ -198,10 +198,10 @@ public sealed class RemoteClient(RemoteClientOptions options) : IAsyncDisposable
             throw new InvalidOperationException("No hay una sesión conectada.");
         }
 
-        var sealedFrame = _codec.SealMessage(message);
         await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var sealedFrame = _codec.SealMessage(message);
             await FrameCodec.WriteAsync(_stream!, sealedFrame.Frame.Type, sealedFrame.Frame.Payload, cancellationToken)
                 .ConfigureAwait(false);
         }

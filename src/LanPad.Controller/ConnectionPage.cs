@@ -325,6 +325,17 @@ public sealed class ConnectionPage : ContentPage
             return false;
         }
 
+        if (!IPAddress.TryParse(ip, out var parsed) || parsed.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return false;
+        }
+
+        var lastOctet = parsed.GetAddressBytes()[3];
+        if (IPAddress.IsLoopback(parsed) || lastOctet is 0 or 255)
+        {
+            return false;
+        }
+
         var key = $"{offer.Fp}:{ip}:{offer.Port}";
         if (!_offerKeys.Add(key))
         {
@@ -613,7 +624,14 @@ public sealed class ConnectionPage : ContentPage
             _network.HasLocalNetwork ? Ui.AccentDark : Ui.WarningDark);
 
         var addresses = _inventory.GetAddresses().Where(a => a.IsUp).ToArray();
-        var primary = addresses.FirstOrDefault(a => !a.IsVirtual) ?? addresses.FirstOrDefault();
+        var boundInterface = _network.InterfaceName;
+        var bound = string.IsNullOrWhiteSpace(boundInterface)
+            ? Array.Empty<NetworkAddressInfo>()
+            : addresses
+                .Where(a => string.Equals(a.InterfaceName, boundInterface, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        var primary = bound.FirstOrDefault(a => !a.IsVirtual) ?? bound.FirstOrDefault()
+                      ?? addresses.FirstOrDefault(a => !a.IsVirtual) ?? addresses.FirstOrDefault();
         _networkDetail.Text = primary is null
             ? "Sin IPv4 local"
             : $"{primary.Address} · red local";
@@ -626,7 +644,9 @@ public sealed class ConnectionPage : ContentPage
         _diagnostics.Transport = _network.TransportLabel;
         _diagnostics.InterfaceName = _network.InterfaceName;
         _diagnostics.WifiWithoutInternet = _network.WifiWithoutInternet;
-        _diagnostics.Addresses = addresses.Select(a => $"{a.Label}: {a.Address}").ToArray();
+        _diagnostics.Addresses = (bound.Length > 0 ? bound : addresses)
+            .Select(a => $"{a.Label}: {a.Address}")
+            .ToArray();
         _diagnostics.Notify();
     }
 

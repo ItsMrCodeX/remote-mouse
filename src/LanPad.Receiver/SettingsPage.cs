@@ -91,7 +91,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Label _devicesTitle = Text("Ningún equipo emparejado", 19, bold: true);
     private readonly Label _firewallTitle = Text("Firewall", 13, bold: true);
     private readonly Label _firewallSummary = Text(string.Empty, 12, muted: true);
-    private readonly Label _privacyPath = Text(LanPadPaths.Directory, 11, muted: true);
+    private readonly Label _privacyPath = Text("%LOCALAPPDATA%\\LanPad", 11, muted: true);
     private readonly VerticalStackLayout _addressesList = new() { Spacing = 0 };
     private readonly VerticalStackLayout _devicesList = new() { Spacing = 0 };
     private readonly VerticalStackLayout _adaptersList = new() { Spacing = 0 };
@@ -932,7 +932,7 @@ public sealed class SettingsPage : ContentPage
             {
                 Eyebrow("PRIVACIDAD"),
                 Text("Nada sale de tu red.", 18, bold: true),
-                Text("Sin cuentas, sin nube y sin telemetría. Los secretos de emparejamiento se cifran con DPAPI y se guardan en esta carpeta:", 12),
+                Text("Sin cuentas, sin nube y sin telemetría. Los secretos de emparejamiento se cifran con DPAPI y se guardan en la carpeta de datos de la app:", 12),
                 _privacyPath,
                 SecondaryAction("Abrir carpeta", OpenFolder)
             }
@@ -1121,7 +1121,7 @@ public sealed class SettingsPage : ContentPage
     {
         _wizardIps = new Label
         {
-            Text = "192.168.1.24 · 192.168.1.44",
+            Text = "Comprobando la red...",
             FontSize = 11,
             TextColor = Signal
         };
@@ -1608,7 +1608,7 @@ public sealed class SettingsPage : ContentPage
                 : $"{primary.InterfaceName} · {primary.Address} · {server.Latency.P50Ms:0.0} ms de mediana";
             _wizardIps.Text = primary is null ? "Sin IPv4 local" : $"{primary.Address} · celular en la misma subred";
 
-            _privacyPath.Text = LanPadPaths.Directory;
+            _privacyPath.Text = "%LOCALAPPDATA%\\LanPad";
 
             if (_pairOverlay.IsVisible && _pairChallenge is not null)
             {

@@ -8,6 +8,7 @@ using LanPad.Protocol.Framing;
 using LanPad.Protocol.Messages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Devices;
+using System.Diagnostics;
 
 namespace LanPad.Controller;
 
@@ -37,6 +38,9 @@ public sealed class RemotePage : ContentPage
     private readonly Label _panelStatus = new() { FontSize = 13 };
     private readonly Label _touchpadHint = Ui.Text("Arrastra para mover · toca para clic", 13, muted: true);
     private readonly Dictionary<string, NavItem> _navItems = new(StringComparer.Ordinal);
+    private Border? _topShell;
+    private Border? _navBar;
+    private View? _scrollRail;
     private Button? _tapButton;
     private Label? _tapRowDetail;
     private readonly VerticalStackLayout _mediaButtons = new() { Spacing = 8 };
@@ -128,7 +132,7 @@ public sealed class RemotePage : ContentPage
         MainActivity.Paused += OnPaused;
         _network.Changed += OnNetworkChanged;
         Battery.Default.BatteryInfoChanged += OnBatteryInfoChanged;
-        _ = MotionLoopAsync(_pageCts.Token);
+        _ = Task.Run(() => MotionLoopAsync(_pageCts.Token));
     }
 
     protected override void OnAppearing()
@@ -143,6 +147,7 @@ public sealed class RemotePage : ContentPage
         _touchpad.HapticIntensity = current.Haptics;
         _touchpad.TapToPosition = current.TapToPosition;
         ScreenKeeper.Set(_client.State == ClientState.Connected);
+        WifiLowLatency.Set(_client.State == ClientState.Connected);
         _lastNetworkKey = NetworkKey();
         if (_client.State != ClientState.Connected && !_leaving && !_paused)
         {
@@ -218,10 +223,11 @@ public sealed class RemotePage : ContentPage
 
         var topShell = new Border
         {
-            BackgroundColor = Color.FromArgb("#0B1114"),
             StrokeThickness = 0,
+            VerticalOptions = LayoutOptions.Start,
             Content = top
         };
+        _topShell = topShell;
 
         _content.BackgroundColor = Colors.Transparent;
         _touchpad.HorizontalOptions = LayoutOptions.Fill;
@@ -233,22 +239,22 @@ public sealed class RemotePage : ContentPage
         _tapButton.CornerRadius = 14;
         _tapButton.HorizontalOptions = LayoutOptions.End;
         _tapButton.VerticalOptions = LayoutOptions.Start;
-        _tapButton.Margin = new Thickness(0, 14, 14, 0);
+        _tapButton.Margin = new Thickness(0, 66, 58, 0);
         UpdateTapChip();
 
+        var scrollRail = BuildScrollRail();
+        _scrollRail = scrollRail;
         var touchpadFrame = new Border
         {
-            Margin = new Thickness(12, 4, 12, 4),
+            Margin = 0,
             Padding = 0,
-            StrokeThickness = 1,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 24 },
+            StrokeThickness = 0,
             Content = new Grid
             {
-                Children = { _touchpad, _touchpadHint, _tapButton }
+                Children = { _touchpad, _touchpadHint, scrollRail, _tapButton }
             }
         };
         touchpadFrame.SetAppThemeColor(VisualElement.BackgroundColorProperty, Color.FromArgb("#FFFFFF"), Color.FromArgb("#101A1E"));
-        touchpadFrame.SetAppThemeColor(Border.StrokeProperty, Ui.BorderLight, Ui.BorderDark);
         AddModeView("touchpad", touchpadFrame);
         AddModeView("keyboard", BuildKeyboardLayout());
         AddModeView("media", BuildPanelLayout("Media", _mediaButtons));
@@ -264,24 +270,142 @@ public sealed class RemotePage : ContentPage
             }
         }));
         AddModeView("more", BuildMorePanel());
-        SetMode("touchpad", haptic: false);
 
         var bar = BuildNavBar();
+        _navBar = bar;
         SetMode("touchpad", haptic: false);
 
-        var layout = new Grid
+        topShell.SizeChanged += (_, _) => UpdateChrome();
+        bar.SizeChanged += (_, _) => UpdateChrome();
+
+        var layout = new Grid();
+        layout.Add(_content, 0, 0);
+        layout.Add(topShell, 0, 0);
+        layout.Add(bar, 0, 0);
+        return layout;
+    }
+
+    private View BuildScrollRail()
+    {
+        var grip = new BoxView
+        {
+            WidthRequest = 2,
+            HeightRequest = 48,
+            CornerRadius = 1,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center
+        };
+        grip.SetAppThemeColor(BoxView.ColorProperty,
+            Ui.MutedLight.WithAlpha(0.5f),
+            Ui.MutedDark.WithAlpha(0.5f));
+
+        var up = Ui.Icon(Ui.Icons.ArrowUp, 15, muted: true);
+        var down = Ui.Icon(Ui.Icons.ArrowDown, 15, muted: true);
+        up.Opacity = 0.7;
+        down.Opacity = 0.7;
+
+        var body = new Grid
         {
             RowDefinitions =
             {
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto)
-            }
+            },
+            Padding = new Thickness(0, 10)
         };
-        layout.Add(topShell, 0, 0);
-        layout.Add(_content, 0, 1);
-        layout.Add(bar, 0, 2);
-        return layout;
+        body.Add(up, 0, 0);
+        body.Add(grip, 0, 1);
+        body.Add(down, 0, 2);
+
+        var rail = new Border
+        {
+            Padding = 0,
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
+            Content = body
+        };
+
+        void SetActive(bool active)
+        {
+            rail.SetAppThemeColor(VisualElement.BackgroundColorProperty,
+                active ? Ui.Accent.WithAlpha(0.18f) : Ui.PageLight.WithAlpha(0.85f),
+                active ? Ui.Signal.WithAlpha(0.22f) : Ui.CardRaisedDark.WithAlpha(0.7f));
+            rail.SetAppThemeColor(Border.StrokeProperty,
+                active ? Ui.Accent : Ui.BorderLight,
+                active ? Ui.Signal : Ui.BorderDark);
+        }
+
+        SetActive(false);
+
+        var surface = new ScrollRailView();
+        SemanticProperties.SetDescription(surface,
+            "Barra de desplazamiento. Desliza hacia arriba o hacia abajo para desplazar la PC.");
+        surface.Scrolled += (_, e) =>
+        {
+            _ = SendAsync(new PointerScrollMessage(0, e.Steps));
+            _haptics.Tap();
+        };
+        surface.ActiveChanged += (_, active) => SetActive(active);
+
+        return new Grid
+        {
+            WidthRequest = 44,
+            HorizontalOptions = LayoutOptions.End,
+            VerticalOptions = LayoutOptions.Fill,
+            Margin = new Thickness(0, 62, 8, 78),
+            Children = { rail, surface }
+        };
+    }
+
+    private void UpdateChrome()
+    {
+        if (_topShell is null || _navBar is null)
+        {
+            return;
+        }
+
+        var full = _mode == "touchpad";
+        var topInset = _topShell.Height > 0 ? _topShell.Height : 54;
+        var bottomInset = _navBar.Height > 0 ? _navBar.Height : 64;
+        var padding = full ? new Thickness(0) : new Thickness(0, topInset, 0, bottomInset);
+        if (_content.Padding != padding)
+        {
+            _content.Padding = padding;
+        }
+
+        if (_scrollRail is not null)
+        {
+            _scrollRail.Margin = new Thickness(0, topInset + 8, 8, bottomInset + 8);
+        }
+
+        if (_tapButton is not null)
+        {
+            _tapButton.Margin = new Thickness(0, topInset + 14, 58, 0);
+        }
+
+        _topShell.SetAppThemeColor(VisualElement.BackgroundColorProperty,
+            full ? Colors.Transparent : Ui.PageLight,
+            full ? Colors.Transparent : Ui.PageDark);
+
+        _navBar.VerticalOptions = LayoutOptions.End;
+        _navBar.Margin = full ? new Thickness(12, 0, 12, 10) : new Thickness(0);
+        _navBar.StrokeThickness = full ? 1 : 0;
+        _navBar.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle
+        {
+            CornerRadius = full ? 24 : 0
+        };
+        _navBar.SetAppThemeColor(VisualElement.BackgroundColorProperty,
+            full ? Ui.CardLight.WithAlpha(0.96f) : Ui.CardLight,
+            full ? Ui.CardDark.WithAlpha(0.96f) : Ui.CardDark);
+        _navBar.SetAppThemeColor(Border.StrokeProperty, Ui.BorderLight, Ui.BorderDark);
+        _navBar.Shadow = new Shadow
+        {
+            Brush = new SolidColorBrush(Colors.Black),
+            Offset = new Point(0, 4),
+            Radius = full ? 14 : 0,
+            Opacity = full ? 0.18f : 0f
+        };
     }
 
     private View BuildPanelLayout(string title, View content) => new ScrollView
@@ -722,7 +846,7 @@ public sealed class RemotePage : ContentPage
         await Task.CompletedTask;
     }
 
-    private View BuildNavBar()
+    private Border BuildNavBar()
     {
         var grid = new Grid
         {
@@ -898,6 +1022,8 @@ public sealed class RemotePage : ContentPage
         {
             _haptics.Tap();
         }
+
+        UpdateChrome();
     }
 
     private void OnTouchpadAction(object? sender, TouchpadAction action)
@@ -970,22 +1096,69 @@ public sealed class RemotePage : ContentPage
 
     private async Task MotionLoopAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(9));
+        var nextSend = 0L;
+        var minInterval = TimeSpan.FromMilliseconds(6);
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken))
+            while (true)
             {
+                await _batcher.WaitAsync(cancellationToken).ConfigureAwait(false);
+                var wait = minInterval - Stopwatch.GetElapsedTime(nextSend);
+                if (wait > TimeSpan.Zero)
+                {
+                    await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                }
+
                 var delta = _batcher.Take();
                 if (delta is null)
                 {
                     continue;
                 }
 
-                await SendAsync(new PointerMoveMessage(delta.Value.Dx, delta.Value.Dy, false));
+                var waitMs = _batcher.LastWaitMs;
+                if (waitMs > 15)
+                {
+                    global::Android.Util.Log.Warn("LanPadMotion",
+                        $"cola {waitMs:0.0} ms delta={delta.Value.Dx:0.0},{delta.Value.Dy:0.0}");
+                }
+
+                var sendStarted = Stopwatch.GetTimestamp();
+                await SendPointerAsync(new PointerMoveMessage(delta.Value.Dx, delta.Value.Dy, false)).ConfigureAwait(false);
+                var sendMs = Stopwatch.GetElapsedTime(sendStarted).TotalMilliseconds;
+                if (sendMs > 10)
+                {
+                    global::Android.Util.Log.Warn("LanPadMotion", $"envío {sendMs:0.0} ms");
+                }
+                nextSend = Stopwatch.GetTimestamp();
             }
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private async Task SendPointerAsync(IProtocolMessage message)
+    {
+        var client = _client;
+        if (client.State != ClientState.Connected)
+        {
+            return;
+        }
+
+        try
+        {
+            await client.SendAsync(message, _pageCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _diagnostics.LastError = $"No se pudo enviar {message.GetType().Name}: {ex.Message}";
+                _diagnostics.Notify();
+            });
         }
     }
 
@@ -1028,6 +1201,7 @@ public sealed class RemotePage : ContentPage
                     UpdateStatus("Conectado", Ui.Accent);
                     _reconnectBar.IsVisible = false;
                     ScreenKeeper.Set(_visible && !_paused);
+        WifiLowLatency.Set(_visible && !_paused);
                 }
                 else if (state is ClientState.Disconnected or ClientState.Failed)
                 {
@@ -1159,6 +1333,7 @@ public sealed class RemotePage : ContentPage
                     UpdateStatus("Conectado", Ui.Accent);
                     _reconnectBar.IsVisible = false;
                     ScreenKeeper.Set(_visible);
+        WifiLowLatency.Set(_visible);
                     await previous.DisposeAsync();
                     return;
                 }
@@ -1222,16 +1397,24 @@ public sealed class RemotePage : ContentPage
         _statusText.Text = text;
         ApplyThemeColors();
         _statusDot.Text = _client.State == ClientState.Connected ? Ui.Icons.Wifi : Ui.Icons.WifiOff;
-        _statusDot.TextColor = color == Ui.Accent ? Ui.AccentDark : Ui.WarningDark;
+        var dark = IsDarkTheme();
+        _statusDot.TextColor = color == Ui.Accent
+            ? (dark ? Ui.AccentDark : Ui.Accent)
+            : (dark ? Ui.WarningDark : Ui.Warning);
     }
+
+    private static bool IsDarkTheme()
+        => Application.Current?.RequestedTheme == AppTheme.Dark
+           || Application.Current?.PlatformAppTheme == AppTheme.Dark;
 
     private void ApplyThemeColors()
     {
+        var dark = IsDarkTheme();
         _statusText.TextColor = Ui.SignalInk;
-        _reconnectBar.TextColor = Ui.WarningDark;
-        _panelStatus.TextColor = Ui.MutedDark;
-        _latency.TextColor = Ui.MutedDark;
-        _battery.TextColor = Ui.MutedDark;
+        _reconnectBar.TextColor = dark ? Ui.WarningDark : Ui.Warning;
+        _panelStatus.TextColor = dark ? Ui.MutedDark : Ui.MutedLight;
+        _latency.TextColor = dark ? Ui.MutedDark : Ui.MutedLight;
+        _battery.TextColor = dark ? Ui.MutedDark : Ui.MutedLight;
     }
 
     private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e)
@@ -1242,6 +1425,10 @@ public sealed class RemotePage : ContentPage
         _latency.Text = snapshot.CurrentMs is { } current ? $"{current:0} ms" : "—";
         _diagnostics.Latency = snapshot;
         _diagnostics.Notify();
+        if (snapshot.CurrentMs is > 40)
+        {
+            global::Android.Util.Log.Warn("LanPadMotion", $"rtt {snapshot.CurrentMs:0.0} ms");
+        }
     }
 
     private void UpdateBattery()
@@ -1271,6 +1458,7 @@ public sealed class RemotePage : ContentPage
         _paused = false;
         _visible = true;
         ScreenKeeper.Set(_client.State == ClientState.Connected);
+        WifiLowLatency.Set(_client.State == ClientState.Connected);
         if (_client.State != ClientState.Connected)
         {
             StartReconnect();
@@ -1286,6 +1474,7 @@ public sealed class RemotePage : ContentPage
 
         _paused = true;
         ScreenKeeper.Set(false);
+        WifiLowLatency.Set(false);
         _ = _client.DisconnectAsync("La app pasó a segundo plano.");
     }
 
@@ -1344,6 +1533,7 @@ public sealed class RemotePage : ContentPage
         _leaving = true;
         _batteryTimer.Stop();
         ScreenKeeper.Set(false);
+        WifiLowLatency.Set(false);
         MainActivity.Resumed -= OnResumed;
         MainActivity.Paused -= OnPaused;
         _network.Changed -= OnNetworkChanged;

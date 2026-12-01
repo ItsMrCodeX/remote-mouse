@@ -229,7 +229,9 @@ public static class LocalAddressResolver
     {
         if (packetDestination.AddressFamily == AddressFamily.InterNetwork
             && !packetDestination.Equals(IPAddress.Any)
-            && !packetDestination.Equals(IPAddress.None))
+            && !packetDestination.Equals(IPAddress.None)
+            && (IPAddress.IsLoopback(packetDestination)
+                || localAddresses.Any(a => a.IsUp && a.Address.Equals(packetDestination))))
         {
             return packetDestination;
         }

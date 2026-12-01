@@ -157,6 +157,35 @@ public sealed class SessionIntegrationTests
         await first.DisconnectAsync();
     }
 
+    [TestMethod]
+    public async Task Envios_concurrentes_mantienen_el_canal_seguro()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var sink = new FakeInputSink();
+        var store = new InMemoryDeviceStore();
+        await using var server = CreateServer(sink, store, heartbeat: TimeSpan.FromMilliseconds(50));
+        await server.StartAsync(cts.Token);
+
+        await using var client = await ConnectPairedAsync(server, cts.Token, new RemoteClientOptions
+        {
+            DeviceId = "dev-concurrent",
+            DeviceName = "Pixel"
+        });
+
+        var sends = Enumerable.Range(0, 80)
+            .Select(i => client.SendAsync(new PointerMoveMessage(i + 1, -(i + 1), false), cts.Token))
+            .ToArray();
+        await Task.WhenAll(sends);
+
+        for (var i = 1; i <= 80; i++)
+        {
+            await sink.WaitForAsync($"move:{i}:-{i}", cts.Token);
+        }
+
+        Assert.IsNotNull(server.Status.ActiveDeviceId, "La sesión no debe cerrarse por contadores fuera de orden.");
+        await client.DisconnectAsync();
+    }
+
     private static RemoteControlServer CreateServer(
         FakeInputSink sink,
         InMemoryDeviceStore store,

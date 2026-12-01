@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content.PM;
+using Android.Content.Res;
 using Android.OS;
 using Android.Views;
 
@@ -18,9 +19,16 @@ public class MainActivity : MauiAppCompatActivity
 
     public static event Action? Paused;
 
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        SystemBars.Apply(IsDark());
+    }
+
     protected override void OnResume()
     {
         base.OnResume();
+        SystemBars.Apply(IsDark());
         Resumed?.Invoke();
     }
 
@@ -30,5 +38,14 @@ public class MainActivity : MauiAppCompatActivity
         Paused?.Invoke();
         base.OnPause();
     }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        SystemBars.Apply((newConfig.UiMode & UiMode.NightMask) == UiMode.NightYes);
+    }
+
+    private static bool IsDark()
+        => (Android.App.Application.Context.Resources?.Configuration?.UiMode & UiMode.NightMask) == UiMode.NightYes;
 }
 

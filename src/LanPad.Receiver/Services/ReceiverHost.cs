@@ -15,6 +15,13 @@ public sealed class ReceiverHost : IAsyncDisposable
 {
     public const int TcpPort = 47820;
 
+    static ReceiverHost()
+    {
+        ProtocolTrace.Sink = message => Log($"[trace] {message}");
+    }
+
+    public static void Trace(string message) => Log($"[trace] {message}");
+
     private readonly SettingsStore _settingsStore;
     private readonly HostIdentityStore _identityStore;
     private readonly DpapiDeviceStore _deviceStore;
