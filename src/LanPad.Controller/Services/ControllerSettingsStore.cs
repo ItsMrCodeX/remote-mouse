@@ -17,6 +17,8 @@ public sealed class ControllerSettings
 
     public bool TapToPosition { get; set; }
 
+    public bool InvertScroll { get; set; } = true;
+
     public ControllerSettings Clone() => new()
     {
         Sensitivity = Sensitivity,
@@ -24,7 +26,8 @@ public sealed class ControllerSettings
         Haptics = Haptics,
         WolEnabled = WolEnabled,
         DeviceName = DeviceName,
-        TapToPosition = TapToPosition
+        TapToPosition = TapToPosition,
+        InvertScroll = InvertScroll
     };
 }
 

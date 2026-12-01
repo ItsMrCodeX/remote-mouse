@@ -14,6 +14,7 @@ public sealed class SettingsPage : ContentPage
     private readonly Label _hapticsValue;
     private readonly Switch _wol;
     private readonly Switch _tapToPosition;
+    private readonly Switch _invertScroll;
     private readonly Entry _deviceName;
     private readonly Label _status = Ui.Text(string.Empty, 13, muted: true);
 
@@ -31,12 +32,14 @@ public sealed class SettingsPage : ContentPage
         _hapticsValue = Ui.Text(current.Haptics <= 0 ? "Apagada" : $"{current.Haptics:0.0}", 13, muted: true);
         _wol = new Switch { IsToggled = current.WolEnabled };
         _tapToPosition = new Switch { IsToggled = current.TapToPosition };
+        _invertScroll = new Switch { IsToggled = current.InvertScroll };
         _deviceName = new Entry { Text = current.DeviceName };
         Ui.StyleSlider(_sensitivity);
         Ui.StyleSlider(_acceleration);
         Ui.StyleSlider(_haptics);
         Ui.StyleSwitch(_wol);
         Ui.StyleSwitch(_tapToPosition);
+        Ui.StyleSwitch(_invertScroll);
 
         _sensitivity.ValueChanged += (_, e) => _sensitivityValue.Text = $"{e.NewValue:0.00}×";
         _acceleration.ValueChanged += (_, e) => _accelerationValue.Text = $"{e.NewValue:0.00}×";
@@ -74,6 +77,9 @@ public sealed class SettingsPage : ContentPage
                         Ui.Labeled("Aceleración", new VerticalStackLayout { Children = { _acceleration, _accelerationValue } }),
                         Ui.Row(Ui.Text("Toque para posicionar", 14), _tapToPosition)),
                     Ui.Card(
+                        Ui.Section("Scroll"),
+                        Ui.Row(Ui.Text("Invertir scroll", 14), _invertScroll)),
+                    Ui.Card(
                         Ui.Section("Vibración"),
                         Ui.Labeled("Intensidad", new VerticalStackLayout { Children = { _haptics, _hapticsValue } })),
                     Ui.Card(
@@ -98,7 +104,8 @@ public sealed class SettingsPage : ContentPage
             Haptics = _haptics.Value,
             WolEnabled = _wol.IsToggled,
             DeviceName = string.IsNullOrWhiteSpace(_deviceName.Text) ? "Celular" : _deviceName.Text.Trim(),
-            TapToPosition = _tapToPosition.IsToggled
+            TapToPosition = _tapToPosition.IsToggled,
+            InvertScroll = _invertScroll.IsToggled
         };
         _settings.Save(updated);
         _status.Text = "Ajustes guardados.";

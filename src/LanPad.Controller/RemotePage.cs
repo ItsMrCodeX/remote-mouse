@@ -72,6 +72,7 @@ public sealed class RemotePage : ContentPage
     private bool _reconnecting;
     private bool _paused;
     private bool _visible;
+    private bool _invertScroll;
     private string _mode = "touchpad";
     private string _lastNetworkKey = string.Empty;
 
@@ -96,6 +97,7 @@ public sealed class RemotePage : ContentPage
         Ui.StylePage(this);
 
         var current = settings.Current;
+        _invertScroll = current.InvertScroll;
         _touchpad.Sensitivity = current.Sensitivity;
         _touchpad.Acceleration = current.Acceleration;
         _touchpad.HapticIntensity = current.Haptics;
@@ -142,6 +144,7 @@ public sealed class RemotePage : ContentPage
         ApplyThemeColors();
         _batteryTimer.Start();
         var current = _settings.Current;
+        _invertScroll = current.InvertScroll;
         _touchpad.Sensitivity = current.Sensitivity;
         _touchpad.Acceleration = current.Acceleration;
         _touchpad.HapticIntensity = current.Haptics;
@@ -343,7 +346,8 @@ public sealed class RemotePage : ContentPage
             "Barra de desplazamiento. Desliza hacia arriba o hacia abajo para desplazar la PC.");
         surface.Scrolled += (_, e) =>
         {
-            _ = SendAsync(new PointerScrollMessage(0, e.Steps));
+            var steps = _invertScroll ? -e.Steps : e.Steps;
+            _ = SendAsync(new PointerScrollMessage(0, steps));
             _haptics.Tap();
         };
         surface.ActiveChanged += (_, active) => SetActive(active);
@@ -1050,7 +1054,7 @@ public sealed class RemotePage : ContentPage
                 _ = ClickAsync("right");
                 break;
             case TouchpadActionKind.Scroll:
-                _ = SendAsync(new PointerScrollMessage(action.X, action.Y));
+                _ = SendAsync(new PointerScrollMessage(action.X, _invertScroll ? -action.Y : action.Y));
                 break;
             case TouchpadActionKind.DragStart:
                 _ = SendAsync(new PointerButtonMessage("left", true));
